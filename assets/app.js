@@ -41,7 +41,7 @@ function close(){clearTimeout(t1);clearTimeout(t2);if(pop){pop.remove();pop=null
 function open(el,p){clearTimeout(t2);if(own===el){pin=pin||p;return}close();let h='',wide=false;
  if(el.dataset.term){const s=defs[el.dataset.term];if(!s)return;h=s.innerHTML}
  else if(el.dataset.eq){const s=document.getElementById('eq-'+el.dataset.eq);if(!s)return;h=$('.eqb',s).outerHTML+`<p class="gsrc">式 ${$('.eqn',s).textContent}，在${s.closest('.unit').id==='references'?'':'第 '+ +s.closest('.unit').id.slice(1)+' 節'}</p>`;wide=true}
- else{const s=document.getElementById(el.dataset.sec);if(!s)return;h=`<p class="gterm">${$('.un',s).textContent}　${$('h2',s).lastChild.textContent}</p><p>${$('.lead',s)?.innerHTML||''}</p>`}
+ else{const s=document.getElementById(el.dataset.sec);if(!s)return;h=`<p class="gterm">${$('.un',s).textContent}　${$('h2',s).lastChild.textContent}</p><div class="jhq">${jumpPreview(el)||'<p>'+($('.lead',s)?.innerHTML||'')+'</p>'}</div>`}
  pop=document.createElement('div');pop.className='termpop'+(wide?' wide':'');pop.setAttribute('role','dialog');pop.innerHTML=h+(wide?'':'<button type="button" class="termclose" aria-label="關閉">×</button>');document.body.appendChild(pop);own=el;pin=p;el.setAttribute('aria-expanded','true');
  const r=el.getBoundingClientRect(),W=Math.min(wide?640:440,innerWidth-24);pop.style.width=wide?'max-content':W+'px';pop.style.maxWidth=W+'px';const w=pop.offsetWidth;
  pop.style.left=Math.max(scrollX+12,Math.min(r.left+scrollX+r.width/2-w/2,scrollX+innerWidth-w-12))+'px';const up=innerHeight-r.bottom<pop.offsetHeight+20&&r.top>pop.offsetHeight+20;pop.style.top=(up?r.top+scrollY-pop.offsetHeight-8:r.bottom+scrollY+8)+'px';
@@ -50,14 +50,12 @@ const HOT='button.term,a.eqref,a.xref[data-sec]';
 if(can){document.addEventListener('mouseover',e=>{const h=e.target.closest(HOT);if(h&&!h.closest('.termpop')){clearTimeout(t2);clearTimeout(t1);t1=setTimeout(()=>{if(!pin)open(h,false)},140)}});
 document.addEventListener('mouseout',e=>{const h=e.target.closest(HOT);if(h){clearTimeout(t1);if(!pin)t2=setTimeout(close,260)}})}
 /* 互連：跳過去之後可以回來 */
-const back=$('#back');let from=[];
 document.addEventListener('click',e=>{const t=e.target.closest('button.term');
  if(t){e.preventDefault();if(own===t&&pin)close();else open(t,true);return}
  if(e.target.closest('.termclose')){const o=own;close();o&&o.focus();return}
  const a=e.target.closest('main a[href^="#"],.termpop a[href^="#"],#side a');
- if(a){from.push(scrollY);back.hidden=false;close();return}
+ if(a){const o=own&&a.closest('.termpop')?own:null;jumpTo(a,o,e);close();return}
  if(pop&&!e.target.closest('.termpop'))close()});
-back.onclick=()=>{const y=from.pop();if(y!=null)scrollTo({top:y});back.hidden=!from.length};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 /* Concept Check：作答紀錄只存在這個瀏覽器 */
 const KEY='risk:cc';let A={};try{A=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
@@ -88,3 +86,51 @@ hedge:{cap:'避險後的變異數 $V(\\alpha)$。$\\sigma_s=1.5$，$\\sigma_f=2$
 $$('.plot').forEach((f,i)=>{const p=P[f.dataset.plot],id='pl'+i;f.insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 640 346" role="img" aria-label="${f.dataset.plot==='acf'?'不同序列相關下的模擬累積報酬路徑':f.dataset.plot==='premium'?'風險溢酬精確值與近似值曲線':f.dataset.plot==='as'?'門檻函數與臨界係數':'避險後變異數曲線'}"></svg><label for="${id}"></label><input id="${id}" type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.val}"><p class="rd" aria-live="polite"></p>`);const c=$('figcaption span',f);c.textContent=p.cap;tex(c);const n=$('input',f),d=()=>{const[a,t]=p.draw(+n.value);$('svg',f).innerHTML=a;$('.rd',f).textContent=t;$('label',f).textContent=p.lab(n.value)};n.oninput=d;d()});
 window.notesReady=true;
 });
+
+/* 跳轉標示：跳過去標出說明所在的那一句，回來時標出原本讀到的那一句 */
+(()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const SKIP='.cc,.exbox,.exans,details,[class^=xl]';
+const txt=n=>{if(n.nodeType===3)return n.nodeValue.replace(/\s+/g,'');const c=n.cloneNode(true);if(c.classList&&c.classList.contains('katex'))return'◇';$$('.katex',c).forEach(k=>k.replaceWith('◇'));return c.textContent.replace(/\s+/g,'')};
+/* 找目標：data-to 是那一句裡的一段字，式子以 ◇ 代替；沒有指定時用該節的導言 */
+function find(sec,to,name){const s=document.getElementById(sec);if(!s)return null;
+ const B=$$('p,li,td,th,h4,b',s).filter(e=>!e.closest(SKIP)&&!$('p,li',e));let e=null,w=to&&to.replace(/^~/,'').replace(/\s+/g,'');
+ if(w)e=B.find(x=>txt(x).includes(w));
+ else if(name)e=B.find(x=>x.tagName!=='B'&&$$('strong,b',x).some(b=>b.textContent.includes(name)))||B.find(x=>txt(x).includes(name)&&!x.classList.contains('lead'));
+ if(!e)e=$('.lead',s)||$('h2',s);
+ const env=e.closest('.envt')&&e.closest('.env');if(env)return{box:env,word:null};
+ const tr=e.closest('tr');if(tr)return{box:tr,word:null};
+ return{box:e.closest('p,li')||e,word:w||name||null}}
+/* 標示：只把那一句包起來，清除時原樣放回 */
+let on=[];
+function clear(){on.splice(0).forEach(f=>f())}
+function paint(box,word,node){
+ const whole=box.matches('tr,.env,.eq,h2,h4,.ccq,summary,figcaption');
+ box.classList.add(whole?'jh-box':'jh-p');on.push(()=>box.classList.remove('jh-box','jh-p'));if(whole)return box;
+ const own=node&&[...box.childNodes].find(n=>n===node||n.contains(node));
+ [...box.childNodes].forEach(n=>{if(n.nodeType!==3)return;let i;while((i=n.nodeValue.indexOf('。'))>=0&&i<n.nodeValue.length-1)n=n.splitText(i+1)});
+ const G=[[]];[...box.childNodes].forEach(n=>{G[G.length-1].push(n);if(n.nodeType===3&&/。\s*$/.test(n.nodeValue))G.push([])});
+ const g=G.find(a=>a.length&&(own?a.includes(own)||a.some(n=>n.contains(node)):word&&a.map(txt).join('').includes(word)))||(G[0].length?[].concat(...G):null);
+ if(!g||!g.length)return box;const m=document.createElement('mark');m.className='jh';g[0].before(m);m.append(...g);
+ on.push(()=>{if(m.isConnected){m.replaceWith(...m.childNodes)}box.normalize()});return m}
+function show(e){const d=e.closest('details');if(d)d.open=true;
+ const go=()=>{const r=e.getBoundingClientRect();scrollTo({top:Math.max(0,r.top+scrollY-Math.max(110,(innerHeight-r.height)*.32)),behavior:'instant'})};
+ go();requestAnimationFrame(()=>{go();setTimeout(()=>{const t=e.getBoundingClientRect().top;if(t<70||t>innerHeight*.8)go()},160)})}
+const place=e=>{const u=e.closest('.unit'),n=u&&$('.un',u);if(!n)return'剛才的位置';let h=null;for(const x of $$('h3',u))if(x.compareDocumentPosition(e)&4)h=x;return `第 ${(n.textContent.match(/\d+/)||[''])[0]} 節${h?'「'+h.textContent.trim()+'」':''}`};
+const back=$('#back'),from=[];back.innerHTML='<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 4.500 3.500 8.500l4 4M4 8.500h7.500a4.500 4.500 0 0 1 0 9H9"/></svg><span></span>';
+const label=()=>{const f=from[from.length-1];back.hidden=!f;if(f)$('span',back).textContent=f.el?'回到'+place(f.el):'回到剛才的位置'};
+/* a：被點的連結；src：從說明小卡點進來時，原本滑過的那個詞 */
+window.jumpTo=(a,src,ev)=>{const id=decodeURIComponent(a.hash.slice(1)),t=document.getElementById(id);if(!t)return;
+ const o=src||a;if(a.closest('#side,.hero-links')){from.push({y:scrollY});clear();label();return}
+ ev.preventDefault();from.push({el:o,y:scrollY});clear();
+ let r;if(a.matches('.eqref'))r={box:t,word:null};else if(a.closest('.termpop')&&src&&src.dataset.term){const g=$(`#glossary .gdef[data-term="${src.dataset.term}"]`),x=$('a.xref',g);r=find(id,x.dataset.to,$('.gterm',g).textContent.replace(/（.*/,'').trim())}
+ else if(t.matches('.unit'))r=find(id,a.dataset.to);else r={box:t,word:null};
+ history.replaceState(null,'','#'+id);show(paint(r.box,r.word));label();a.blur()};
+back.onclick=()=>{const f=from.pop();clear();if(f){if(f.el&&f.el.isConnected){const b=f.el.closest('p,li,tr,.ccq,figcaption,h4')||f.el.parentElement;f.el.classList.add('jh-src');on.push(()=>f.el.classList.remove('jh-src'));paint(b,null,f.el);show(f.el);f.el.focus({preventScroll:true})}else scrollTo({top:f.y,behavior:'instant'})}label()};
+/* 滑過章節連結時，小卡直接顯示要看的那一段 */
+window.jumpPreview=a=>{const r=find(a.dataset.sec,a.dataset.to);if(!r||r.box.matches('tr,h2'))return'';const c=r.box.cloneNode(true);$$('mark.jh',c).forEach(m=>m.replaceWith(...m.childNodes));[c,...$$('[id]',c)].forEach(x=>x.removeAttribute('id'));c.classList.remove('jh-box','jh-p');return c.outerHTML};
+window.jumpFind=find;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')clear()});
+/* 滑桿：填色跟著數值走 */
+const fill=r=>r.style.setProperty('--v',((r.value-r.min)/(r.max-r.min)*100)+'%');
+const fa=()=>$$('.plot input[type=range]').forEach(fill);fa();addEventListener('load',()=>{fa();setTimeout(fa,400)});document.addEventListener('input',e=>{if(e.target.matches('.plot input[type=range]'))fill(e.target)});
+})();
