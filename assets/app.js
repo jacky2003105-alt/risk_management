@@ -24,8 +24,9 @@ const units=$$('.unit'),heads=$$('main h3[id]');let tick=0,cu='',ch='';
 const mark=(id,h)=>{if(id!==cu||(!panel.hidden&&!$('.ts:not([hidden])'))){cu=id;if([...sel.options].some(o=>o.value===id))sel.value=id;tis.forEach(t=>{const on=t.dataset.s===id||(t.dataset.s==='references'&&/^ref/.test(id)),a=$('.tl a',t);on?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current');if(on)exp(t,true);else if($('.ts',t).dataset.k!=='1')exp(t,false)})}
  if(h!==ch){ch=h;subs.forEach(a=>a.hash==='#'+h?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))}};
 sel.onchange=()=>{if(sel.value==='top'){scrollTo({top:0});return}history.replaceState(null,'','#'+sel.value);$('#'+sel.value)?.scrollIntoView()};
-$('#top').onclick=()=>scrollTo({top:0,behavior:'smooth'});
-const spy=()=>{tick=0;let c='top',h='';for(const u of units){if(u.getBoundingClientRect().top<140)c=u.id;else break}for(const x of heads){if(x.getBoundingClientRect().top<160)h=x.id;else break}mark(c,h.startsWith(c+'-')?h:c)};
+const jumpBy=d=>{if(d<0&&sel.value!=='top'){const e=$('#'+sel.value);if(e&&e.getBoundingClientRect().top<-200){e.scrollIntoView();return}}const n=sel.selectedIndex+d;if(n<0||n>=sel.options.length)return;sel.selectedIndex=n;sel.onchange()};$('#prev').onclick=()=>jumpBy(-1);$('#next').onclick=()=>jumpBy(1);
+const ends=()=>{$('#prev').disabled=sel.selectedIndex===0;$('#next').disabled=sel.selectedIndex===sel.options.length-1};
+const spy=()=>{tick=0;let c='top',h='';for(const u of units){if(u.getBoundingClientRect().top<140)c=u.id;else break}for(const x of heads){if(x.getBoundingClientRect().top<160)h=x.id;else break}mark(c,h.startsWith(c+'-')?h:c);if(c==='top')sel.value='top';ends()};
 addEventListener('scroll',()=>{if(!tick)tick=requestAnimationFrame(spy)},{passive:true});
 const go=()=>{if(location.hash)try{document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView()}catch(e){}spy()};
 setTimeout(go,60);let moved=false;for(const v of['wheel','touchstart','keydown','mousedown'])addEventListener(v,()=>moved=true,{once:true,passive:true});
@@ -71,8 +72,8 @@ Q.forEach(q=>{const bs=$$('.cco button',q),ws=$$('.ccw',q),r=document.createElem
 /* 互動圖 */
 const NS=v=>v.toFixed(2),C1='var(--sea)',C2='var(--rust)',M='var(--mute)';
 function chart(x0,x1,y0,y1,xt,yt,xl,yl){const X=x=>64+(x-x0)/(x1-x0)*548,Y=y=>290-(y-y0)/(y1-y0)*250;return{X,Y,
- base:yt.map(v=>`<path d="M64 ${Y(v)}H612" stroke="var(--line)"/><text x="56" y="${Y(v)+5}" text-anchor="end" fill="${M}">${v}</text>`).join('')+xt.map(v=>`<text x="${X(v)}" y="313" text-anchor="middle" fill="${M}">${v}</text>`).join('')+`<text x="64" y="22" fill="${M}">${yl}</text><text x="612" y="340" text-anchor="end" fill="${M}">${xl}</text>`,
- line:(f,a,b,c,w=3)=>{let d='';for(let i=0;i<=160;i++){const x=a+(b-a)*i/160,y=f(x);d+=(d?'L':'M')+X(x).toFixed(1)+' '+Y(Math.max(y0,Math.min(y1,y))).toFixed(1)}return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`},
+ base:yt.map(v=>`<path d="M64 ${Y(v)}H612" stroke="var(--line)"/><text x="56" y="${Y(v)+5}" text-anchor="end" fill="${M}">${v}</text>`).join('')+xt.map(v=>`<text x="${X(v)}" y="316" text-anchor="middle" fill="${M}">${v}</text>`).join('')+`<text x="64" y="22" fill="${M}">${yl}</text><text x="612" y="342" text-anchor="end" fill="${M}">${xl}</text>`,
+ line:(f,a,b,c,w=3)=>{let d='',pen='M';for(let i=0;i<=160;i++){const x=a+(b-a)*i/160,y=f(x),e=(y1-y0)*.002;if(y<y0-e||y>y1+e){pen='M';continue}d+=pen+X(x).toFixed(1)+' '+Y(y).toFixed(1);pen='L'}return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`},
  dot:(x,y,c)=>`<circle cx="${X(x)}" cy="${Y(y)}" r="6" fill="${c}"/>`,txt:(x,y,s,c,a='start',dx=0,dy=0)=>`<text x="${X(x)+dx}" y="${Y(y)+dy}" fill="${c}" font-weight="700" text-anchor="${a}">${s}</text>`}}
 const Zs=(()=>{let s=20261225;const u=()=>{s=(s*48271)%2147483647;return s/2147483647};return Array.from({length:14},()=>Array.from({length:52},()=>Math.sqrt(-2*Math.log(u()))*Math.cos(6.283185*u())))})();
 const P={
