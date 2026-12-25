@@ -89,14 +89,14 @@ window.notesReady=true;
 
 /* 跳轉標示：跳過去標出說明所在的那一句，回來時標出原本讀到的那一句 */
 (()=>{const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const SKIP='.cc,.exbox,.exans,details,[class^=xl]';
+const SKIP='.hd,.cc,.exbox,.exans,details,[class^=xl]';
 const txt=n=>{if(n.nodeType===3)return n.nodeValue.replace(/\s+/g,'');const c=n.cloneNode(true);if(c.classList&&c.classList.contains('katex'))return'◇';$$('.katex',c).forEach(k=>k.replaceWith('◇'));return c.textContent.replace(/\s+/g,'')};
 /* 找目標：data-to 是那一句裡的一段字，式子以 ◇ 代替；沒有指定時用該節的導言 */
 function find(sec,to,name){const s=document.getElementById(sec);if(!s)return null;
  const B=$$('p,li,td,th,h4,b',s).filter(e=>!e.closest(SKIP)&&!$('p,li',e));let e=null,w=to&&to.replace(/^~/,'').replace(/\s+/g,'');
  if(w)e=B.find(x=>txt(x).includes(w));
  else if(name)e=B.find(x=>x.tagName!=='B'&&$$('strong,b',x).some(b=>b.textContent.includes(name)))||B.find(x=>txt(x).includes(name)&&!x.classList.contains('lead'));
- if(!e)e=$('.lead',s)||$('h2',s);
+ if(!e)e=$('.lead',s)||$('h2,h3',s);
  const env=e.closest('.envt')&&e.closest('.env');if(env)return{box:env,word:null};
  const tr=e.closest('tr');if(tr)return{box:tr,word:null};
  return{box:e.closest('p,li')||e,word:w||name||null}}
@@ -115,7 +115,7 @@ function paint(box,word,node){
 function show(e){const d=e.closest('details');if(d)d.open=true;
  const go=()=>{const r=e.getBoundingClientRect();scrollTo({top:Math.max(0,r.top+scrollY-Math.max(110,(innerHeight-r.height)*.32)),behavior:'instant'})};
  go();requestAnimationFrame(()=>{go();setTimeout(()=>{const t=e.getBoundingClientRect().top;if(t<70||t>innerHeight*.8)go()},160)})}
-const place=e=>{const u=e.closest('.unit'),n=u&&$('.un',u);if(!n)return'剛才的位置';let h=null;for(const x of $$('h3',u))if(x.compareDocumentPosition(e)&4)h=x;return `第 ${(n.textContent.match(/\d+/)||[''])[0]} 節${h?'「'+h.textContent.trim()+'」':''}`};
+const place=e=>{const s=e.closest('.sub');if(s){let h=null;for(const x of $$('h4.hd',s))if(x.compareDocumentPosition(e)&4)h=x;return (s.dataset.n==='附錄'?'附錄':`第 ${s.dataset.n} 節`)+(h?'「'+h.textContent.trim()+'」':'')}const u=e.closest('.unit'),n=u&&$('.un',u);if(!n)return'剛才的位置';let h=null;for(const x of $$('h3',u))if(x.compareDocumentPosition(e)&4)h=x;return `第 ${(n.textContent.match(/\d+/)||[''])[0]} 節${h?'「'+h.textContent.trim()+'」':''}`};
 const back=$('#back'),from=[];back.innerHTML='<svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 4.500 3.500 8.500l4 4M4 8.500h7.500a4.500 4.500 0 0 1 0 9H9"/></svg><span></span>';
 const label=()=>{const f=from[from.length-1];back.hidden=!f;if(f)$('span',back).textContent=f.el?'回到'+place(f.el):'回到剛才的位置'};
 /* a：被點的連結；src：從說明小卡點進來時，原本滑過的那個詞 */
@@ -123,7 +123,7 @@ window.jumpTo=(a,src,ev)=>{const id=decodeURIComponent(a.hash.slice(1)),t=docume
  const o=src||a;if(a.closest('#side,.hero-links')){from.push({y:scrollY});clear();label();return}
  ev.preventDefault();from.push({el:o,y:scrollY});clear();
  let r;if(a.matches('.eqref'))r={box:t,word:null};else if(a.closest('.termpop')&&src&&src.dataset.term){const g=$(`#glossary .gdef[data-term="${src.dataset.term}"]`),x=$('a.xref',g);r=find(id,x.dataset.to,$('.gterm',g).textContent.replace(/（.*/,'').trim())}
- else if(t.matches('.unit'))r=find(id,a.dataset.to);else r={box:t,word:null};
+ else if(t.matches('.unit,.sub'))r=find(id,a.dataset.to);else r={box:t,word:null};
  history.replaceState(null,'','#'+id);show(paint(r.box,r.word));label();a.blur()};
 back.onclick=()=>{const f=from.pop();clear();if(f){if(f.el&&f.el.isConnected){const b=f.el.closest('p,li,tr,.ccq,figcaption,h4')||f.el.parentElement;f.el.classList.add('jh-src');on.push(()=>f.el.classList.remove('jh-src'));paint(b,null,f.el);show(f.el);f.el.focus({preventScroll:true})}else scrollTo({top:f.y,behavior:'instant'})}label()};
 /* 滑過章節連結時，小卡直接顯示要看的那一段 */
